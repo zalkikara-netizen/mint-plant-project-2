@@ -1,0 +1,275 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mint Precision Farming AI</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f0f7f0;
+  margin: 0;
+  padding: 20px;
+  color: #24452d;
+}
+
+header {
+  background: #267344;
+  color: white;
+  text-align: center;
+  padding: 25px;
+  border-radius: 12px;
+}
+
+.section {
+  background: white;
+  padding: 20px;
+  margin: 20px auto;
+  max-width: 800px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #00000015;
+}
+
+h2, h3 {
+  color: #267344;
+}
+
+button {
+  background: #267344;
+  color: white;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+input {
+  margin: 12px 0;
+}
+
+img {
+  max-width: 100%;
+  max-height: 300px;
+  display: block;
+  margin-top: 15px;
+  border-radius: 10px;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 15px;
+  font-size: 14px;
+}
+
+th, td {
+  border: 1px solid #b7cdbb;
+  padding: 9px;
+  text-align: left;
+}
+
+th {
+  background: #dcefe0;
+}
+
+.result {
+  background: #e8f5e9;
+  padding: 15px;
+  border-radius: 8px;
+  margin-top: 12px;
+}
+
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #55705c;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🌿 Mint Precision Farming</h1>
+<p>AI-Based Plant Health Analysis and Temperature Monitoring</p>
+</header>
+
+<div class="section">
+<h2>🌱 AI Mint Plant Analysis</h2>
+<p>Upload a photograph of a mint plant to identify its visible condition.</p>
+
+<input type="file" id="imageUpload" accept="image/*">
+
+<img id="plantImage" style="display:none;">
+
+<div id="aiStatus">Loading AI model...</div>
+<div id="aiResult" class="result">
+Your plant analysis will appear here.
+</div>
+</div>
+
+<div class="section">
+<h2>🌡️ Temperature Monitoring</h2>
+<p>Recorded temperature readings from the PT100 probe.</p>
+
+<input type="file" id="csvFile" accept=".csv">
+
+<div id="temperatureTable">
+Please select your temperature CSV file.
+</div>
+</div>
+
+<div class="section">
+<h2>🧪 NPK Nutrient Information</h2>
+
+<h3>Nitrogen (N)</h3>
+<p>Nitrogen supports healthy green leaf growth and plant development.</p>
+
+<h3>Phosphorus (P)</h3>
+<p>Phosphorus supports root development and energy transfer in plants.</p>
+
+<h3>Potassium (K)</h3>
+<p>Potassium helps regulate plant functions and supports overall plant health.</p>
+
+<p><strong>Note:</strong> The NPK information provides general guidance. The website does not directly measure soil nutrient levels.</p>
+</div>
+
+<div class="section">
+<h2>💧 Plant Care Guidance</h2>
+<ul>
+<li>Water the mint plant when its soil needs moisture.</li>
+<li>Provide suitable sunlight.</li>
+<li>Check the plant regularly for visible changes.</li>
+<li>Use suitable soil and avoid excessive watering.</li>
+<li>Provide balanced nutrients when needed.</li>
+</ul>
+</div>
+
+<footer>
+<p>Mint Precision Farming AI Project</p>
+</footer>
+
+<script>
+const MODEL_URL =
+"https://teachablemachine.withgoogle.com/models/j4PWgxYwJ/";
+
+let model = null;
+
+async function loadAI() {
+  try {
+    model = await tmImage.load(
+      MODEL_URL + "model.json",
+      MODEL_URL + "metadata.json"
+    );
+
+    document.getElementById("aiStatus").textContent =
+      "AI model loaded successfully. Upload a plant image.";
+  } catch (error) {
+    document.getElementById("aiStatus").textContent =
+      "Could not load AI model. Check your internet connection.";
+  }
+}
+
+loadAI();
+
+document.getElementById("imageUpload").addEventListener("change",
+async function(event) {
+
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const image = document.getElementById("plantImage");
+  const result = document.getElementById("aiResult");
+
+  image.src = URL.createObjectURL(file);
+  image.style.display = "block";
+
+  await new Promise(resolve => {
+    image.onload = resolve;
+  });
+
+  if (!model) {
+    result.textContent = "AI model is not ready yet.";
+    return;
+  }
+
+  result.textContent = "Analysing plant image...";
+
+  try {
+    const predictions = await model.predict(image);
+
+    predictions.sort((a, b) => b.probability - a.probability);
+
+    const best = predictions[0];
+    const confidence = (best.probability * 100).toFixed(2);
+
+    result.innerHTML =
+      "<h3>AI Analysis Result</h3>" +
+      "<p><strong>Plant condition:</strong> " +
+      best.className + "</p>" +
+      "<p><strong>Model confidence:</strong> " +
+      confidence + "%</p>" +
+      "<p>This result is an AI prediction based on the visible appearance of the uploaded plant.</p>";
+
+  } catch (error) {
+    result.textContent = "Analysis failed. Please try another image.";
+  }
+});
+
+document.getElementById("csvFile").addEventListener("change",
+function(event) {
+
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = function(e) {
+
+    const rows = e.target.result.trim().split(/\r?\n/);
+
+    if (!rows.length || !rows[0].trim()) {
+      document.getElementById("temperatureTable").textContent =
+        "The CSV file is empty.";
+      return;
+    }
+
+    let html = "<table><tbody>";
+
+    rows.forEach((row, index) => {
+
+      const cells = row.split(",");
+      html += "<tr>";
+
+      cells.forEach(cell => {
+        const tag = index === 0 ? "th" : "td";
+
+        const safeCell = cell
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+
+        html += "<" + tag + ">" +
+          safeCell + "</" + tag + ">";
+      });
+
+      html += "</tr>";
+    });
+
+    html += "</tbody></table>";
+
+    document.getElementById("temperatureTable").innerHTML = html;
+  };
+
+  reader.readAsText(file);
+});
+</script>
+
+</body>
+</html>
+
