@@ -1,0 +1,665 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Mint AI Monitor</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #eef5ed;
+    color: #263b2b;
+}
+
+header {
+    background: linear-gradient(135deg, #174d2b, #39834c);
+    color: white;
+    text-align: center;
+    padding: 35px 15px;
+}
+
+header h1 { margin: 0 0 10px; }
+
+main {
+    max-width: 950px;
+    margin: 25px auto;
+    padding: 12px;
+}
+
+.card {
+    background: white;
+    padding: 24px;
+    margin-bottom: 22px;
+    border-radius: 15px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.07);
+}
+
+h2 { color: #28633b; }
+h3 { color: #367448; }
+
+button {
+    background: #28633b;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-top: 12px;
+}
+
+button:disabled {
+    background: #999;
+    cursor: not-allowed;
+}
+
+input[type="file"], input[type="number"] {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin: 12px 0;
+    border: 1px solid #b8cbb8;
+    border-radius: 8px;
+}
+
+.upload-area {
+    background: #f3f8f1;
+    border: 2px dashed #8caf91;
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+}
+
+#preview {
+    display: none;
+    max-width: 100%;
+    max-height: 350px;
+    margin: 18px auto;
+    border-radius: 12px;
+}
+
+.status {
+    background: #f1f7ef;
+    border-left: 5px solid #39834c;
+    padding: 14px;
+    border-radius: 7px;
+    margin: 12px 0;
+}
+
+.result-box {
+    background: #f0f7ef;
+    padding: 16px;
+    border-radius: 10px;
+    margin-top: 18px;
+}
+
+.prediction { margin: 14px 0; }
+
+.prediction-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.bar-background {
+    height: 12px;
+    background: #dce8dc;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    background: #39834c;
+    border-radius: 20px;
+}
+
+.table-wrap {
+    overflow-x: auto;
+    margin-top: 15px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 450px;
+}
+
+th, td {
+    border: 1px solid #d5e2d5;
+    padding: 10px;
+    text-align: left;
+}
+
+th {
+    background: #e5f0e3;
+    color: #245c36;
+}
+
+.nutrient {
+    padding: 14px;
+    background: #f3f8f1;
+    border-radius: 9px;
+    margin: 12px 0;
+}
+
+footer {
+    text-align: center;
+    background: #174d2b;
+    color: white;
+    padding: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🌿 Smart Mint AI Monitor</h1>
+    <p>Artificial Intelligence for Smart Plant Monitoring</p>
+    <p>Precision Farming Project</p>
+</header>
+
+<main>
+
+<section class="card">
+    <h2>🌱 About the Project</h2>
+    <p>
+        Smart Mint AI Monitor is a digital application designed
+        to support mint plant monitoring. It uses Artificial
+        Intelligence to classify plant photographs and provides
+        temperature monitoring, soil moisture information,
+        nutrient guidance and plant-care recommendations.
+    </p>
+</section>
+
+<!-- AI IMAGE SCANNER -->
+
+<section class="card">
+    <h2>📷 AI Whole-Plant Scanner</h2>
+    <p>
+        Select a clear photograph of the whole mint plant.
+        The trained AI model will analyse the image and show
+        its predicted category.
+    </p>
+
+    <p id="modelStatus" class="status">Loading AI model...</p>
+
+    <div class="upload-area">
+        <label for="plantImage">
+            <strong>Select a mint plant photograph:</strong>
+        </label>
+
+        <input type="file" id="plantImage" accept="image/*" disabled>
+
+        <img id="preview" alt="Selected mint plant photograph">
+
+        <br>
+        <button id="analyseButton" disabled>Analyse Plant</button>
+
+        <p id="analysisStatus">Waiting for a photograph.</p>
+    </div>
+
+    <div class="result-box">
+        <h3>AI Analysis Result</h3>
+        <p id="mainResult">No image analysed yet.</p>
+        <div id="predictionResults"></div>
+    </div>
+
+    <p>
+        <strong>Note:</strong> The AI identifies visual patterns
+        based on its training categories. It cannot directly
+        measure soil nutrients or diagnose every plant problem.
+    </p>
+</section>
+
+<!-- TEMPERATURE SENSOR DATA UPLOAD -->
+
+<section class="card">
+    <h2>🌡️ Temperature Sensor Monitoring</h2>
+
+    <p>
+        Temperature readings can be recorded using a PT100
+        temperature probe and compatible measuring equipment.
+        Upload the exported CSV file to view the recorded data.
+    </p>
+
+    <div class="upload-area">
+        <h3>Upload Temperature Data</h3>
+
+        <label for="temperatureFile">
+            Select your recorded temperature CSV file:
+        </label>
+
+        <input
+            type="file"
+            id="temperatureFile"
+            accept=".csv,text/csv"
+        >
+
+        <button id="readTemperatureButton">
+            Display Temperature Readings
+        </button>
+
+        <p id="temperatureStatus">
+            No temperature file selected.
+        </p>
+    </div>
+
+    <div id="temperatureResults"></div>
+
+    <p>
+        These are recorded readings from the selected file.
+        They are not live readings from a connected sensor.
+    </p>
+</section>
+
+<!-- SOIL MOISTURE -->
+
+<section class="card">
+    <h2>💧 Soil Moisture Monitoring</h2>
+
+    <p>
+        Soil moisture is important for healthy mint plant growth.
+        Checking the soil helps determine whether watering is needed.
+    </p>
+
+    <div class="status">
+        <strong>Soil moisture monitoring:</strong>
+        <p>
+            No live soil moisture sensor is connected to this
+            website. Check the soil directly before watering.
+        </p>
+    </div>
+
+    <ul>
+        <li>Avoid excessively dry soil.</li>
+        <li>Avoid keeping the soil waterlogged.</li>
+        <li>Use a pot with suitable drainage.</li>
+    </ul>
+</section>
+
+<!-- NPK INFORMATION -->
+
+<section class="card">
+    <h2>🧪 Nutrient Information (NPK)</h2>
+
+    <p>
+        Plants require several nutrients for healthy development.
+    </p>
+
+    <div class="nutrient">
+        <h3>Nitrogen (N)</h3>
+        <p>
+            Nitrogen supports leaf growth and chlorophyll production.
+        </p>
+    </div>
+
+    <div class="nutrient">
+        <h3>Phosphorus (P)</h3>
+        <p>
+            Phosphorus supports root development and energy transfer.
+        </p>
+    </div>
+
+    <div class="nutrient">
+        <h3>Potassium (K)</h3>
+        <p>
+            Potassium supports important plant functions and
+            overall plant health.
+        </p>
+    </div>
+
+    <p>
+        This section provides general nutrient information.
+        Actual NPK levels are not measured by this website.
+    </p>
+</section>
+
+<!-- CARE RECOMMENDATIONS -->
+
+<section class="card">
+    <h2>🌿 Smart Mint Plant Care</h2>
+
+    <h3>Watering</h3>
+    <p>Check the soil before watering and avoid waterlogging.</p>
+
+    <h3>Sunlight</h3>
+    <p>Provide suitable sunlight and avoid excessive heat.</p>
+
+    <h3>Soil</h3>
+    <p>Use suitable, nutrient-rich, well-draining soil.</p>
+
+    <h3>Regular Observation</h3>
+    <p>
+        Observe the whole plant for changes in colour,
+        growth and general appearance.
+    </p>
+</section>
+
+<section class="card">
+    <h2>🎯 Project Objective</h2>
+    <p>
+        The objective is to demonstrate how Artificial Intelligence
+        and recorded environmental information can support
+        precision farming and better plant-care practices.
+    </p>
+</section>
+
+</main>
+
+<footer>
+    <p>Smart Mint AI Monitor | Precision Farming Project</p>
+</footer>
+
+<script>
+
+// EXISTING TEACHABLE MACHINE MODEL
+const MODEL_URL =
+"https://teachablemachine.withgoogle.com/models/j4PWgxYwJ/";
+
+let model = null;
+
+const modelStatus = document.getElementById("modelStatus");
+const imageInput = document.getElementById("plantImage");
+const preview = document.getElementById("preview");
+const analyseButton = document.getElementById("analyseButton");
+const analysisStatus = document.getElementById("analysisStatus");
+const mainResult = document.getElementById("mainResult");
+const predictionResults = document.getElementById("predictionResults");
+
+let imageReady = false;
+
+// LOAD AI MODEL
+async function loadModel() {
+    try {
+        modelStatus.textContent = "Loading AI model...";
+
+        model = await tmImage.load(
+            MODEL_URL + "model.json",
+            MODEL_URL + "metadata.json"
+        );
+
+        modelStatus.textContent =
+            "AI model connected successfully!";
+
+        imageInput.disabled = false;
+
+    } catch (error) {
+        console.error(error);
+        modelStatus.textContent =
+            "Could not load AI model. Check the model URL and internet connection.";
+    }
+}
+
+// SELECT PLANT IMAGE
+imageInput.addEventListener("change", function(event) {
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+        analysisStatus.textContent = "Please select an image.";
+        return;
+    }
+
+    const imageURL = URL.createObjectURL(file);
+
+    preview.onload = function() {
+        imageReady = true;
+        preview.style.display = "block";
+        analyseButton.disabled = false;
+
+        analysisStatus.textContent =
+            "Image selected. Click Analyse Plant.";
+
+        mainResult.textContent = "Ready for analysis.";
+        predictionResults.innerHTML = "";
+
+        URL.revokeObjectURL(imageURL);
+    };
+
+    preview.onerror = function() {
+        analysisStatus.textContent =
+            "Could not display this image.";
+        URL.revokeObjectURL(imageURL);
+    };
+
+    preview.src = imageURL;
+});
+
+// ANALYSE PLANT IMAGE
+analyseButton.addEventListener("click", async function() {
+    if (!model || !imageReady) return;
+
+    try {
+        analyseButton.disabled = true;
+        analysisStatus.textContent = "Analysing plant...";
+        mainResult.textContent = "Please wait...";
+        predictionResults.innerHTML = "";
+
+        const predictions = await model.predict(preview);
+
+        predictions.sort((a, b) => b.probability - a.probability);
+
+        const best = predictions[0];
+
+        mainResult.textContent =
+            "Predicted category: " + best.className +
+            " | Confidence: " +
+            (best.probability * 100).toFixed(1) + "%";
+
+        predictions.forEach(function(item) {
+            const percentage = item.probability * 100;
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "prediction";
+
+            const label = document.createElement("div");
+            label.className = "prediction-label";
+
+            const name = document.createElement("strong");
+            name.textContent = item.className;
+
+            const score = document.createElement("span");
+            score.textContent = percentage.toFixed(1) + "%";
+
+            label.appendChild(name);
+            label.appendChild(score);
+
+            const background = document.createElement("div");
+            background.className = "bar-background";
+
+            const fill = document.createElement("div");
+            fill.className = "bar-fill";
+            fill.style.width = percentage + "%";
+
+            background.appendChild(fill);
+            wrapper.appendChild(label);
+            wrapper.appendChild(background);
+
+            predictionResults.appendChild(wrapper);
+        });
+
+        analysisStatus.textContent = "Analysis completed.";
+
+    } catch (error) {
+        console.error(error);
+        mainResult.textContent = "Analysis failed.";
+        analysisStatus.textContent =
+            "Please try another photograph.";
+
+    } finally {
+        analyseButton.disabled = false;
+    }
+});
+
+// TEMPERATURE CSV UPLOAD
+const temperatureFile = document.getElementById("temperatureFile");
+const readTemperatureButton =
+    document.getElementById("readTemperatureButton");
+const temperatureStatus =
+    document.getElementById("temperatureStatus");
+const temperatureResults =
+    document.getElementById("temperatureResults");
+
+readTemperatureButton.addEventListener("click", function() {
+    const file = temperatureFile.files[0];
+
+    if (!file) {
+        temperatureStatus.textContent =
+            "Please select your temperature CSV file first.";
+        return;
+    }
+
+    temperatureStatus.textContent = "Reading temperature file...";
+    temperatureResults.innerHTML = "";
+
+    Papa.parse(file, {
+        skipEmptyLines: false,
+        complete: function(result) {
+            const rows = result.data;
+
+            // Find the row containing the temperature column names
+            const headerIndex = rows.findIndex(row =>
+                row.some(cell =>
+                    String(cell).toUpperCase().includes("AKSHATA")
+                ) &&
+                row.some(cell =>
+                    String(cell).toUpperCase().includes("CH2")
+                )
+            );
+
+            if (headerIndex === -1) {
+                temperatureStatus.textContent =
+                    "Could not find the AKSHATA and CH2 temperature columns. Please check the CSV headings.";
+                return;
+            }
+
+            const headers = rows[headerIndex];
+
+            const firstTempIndex = headers.findIndex(cell =>
+                String(cell).toUpperCase().includes("AKSHATA")
+            );
+
+            const secondTempIndex = headers.findIndex(cell =>
+                String(cell).toUpperCase().includes("CH2")
+            );
+
+            const timeIndex = headers.findIndex((cell, index) =>
+                index !== firstTempIndex &&
+                index !== secondTempIndex
+            );
+
+            const table = document.createElement("table");
+            const thead = document.createElement("thead");
+            const tbody = document.createElement("tbody");
+
+            const headerRow = document.createElement("tr");
+
+            [
+                "Recorded time / date",
+                String(headers[firstTempIndex]),
+                String(headers[secondTempIndex])
+            ].forEach(function(title) {
+                const th = document.createElement("th");
+                th.textContent = title;
+                headerRow.appendChild(th);
+            });
+
+            thead.appendChild(headerRow);
+
+            let count = 0;
+
+            for (let i = headerIndex + 1; i < rows.length; i++) {
+                const row = rows[i];
+
+                const firstValue = row[firstTempIndex];
+                const secondValue = row[secondTempIndex];
+
+                const firstNumber = Number(
+                    String(firstValue ?? "").replace(",", ".").trim()
+                );
+
+                const secondNumber = Number(
+                    String(secondValue ?? "").replace(",", ".").trim()
+                );
+
+                if (
+                    firstValue === undefined ||
+                    secondValue === undefined ||
+                    String(firstValue).trim() === "" ||
+                    String(secondValue).trim() === "" ||
+                    !Number.isFinite(firstNumber) ||
+                    !Number.isFinite(secondNumber)
+                ) {
+                    continue;
+                }
+
+                const tr = document.createElement("tr");
+
+                const timeCell = document.createElement("td");
+                timeCell.textContent =
+                    timeIndex >= 0 ? String(row[timeIndex] ?? "") : "Not recorded";
+
+                const firstCell = document.createElement("td");
+                firstCell.textContent = firstNumber.toFixed(2) + " °C";
+
+                const secondCell = document.createElement("td");
+                secondCell.textContent = secondNumber.toFixed(2) + " °C";
+
+                tr.appendChild(timeCell);
+                tr.appendChild(firstCell);
+                tr.appendChild(secondCell);
+
+                tbody.appendChild(tr);
+                count++;
+
+                // Keep the page manageable
+                if (count >= 100) break;
+            }
+
+            if (count === 0) {
+                temperatureStatus.textContent =
+                    "The temperature headings were found, but no valid numeric readings were found underneath them.";
+                return;
+            }
+
+            table.appendChild(thead);
+            table.appendChild(tbody);
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "table-wrap";
+            wrapper.appendChild(table);
+
+            temperatureResults.appendChild(wrapper);
+
+            temperatureStatus.textContent =
+                "Successfully displayed " + count +
+                " recorded temperature readings.";
+        },
+
+        error: function(error) {
+            console.error(error);
+            temperatureStatus.textContent =
+                "Could not read the CSV file.";
+        }
+    });
+});
+
+// START AI MODEL
+loadModel();
+
+</script>
+
+</body>
+</html>
